@@ -1,3 +1,6 @@
+import os
+import time
+
 from bs4 import BeautifulSoup
 import requests
 import chardet
@@ -39,7 +42,7 @@ def save_json(url: str, headers: dict):
             car_href = item.get("href")
             all_cars_dict[car_text] = car_href
 
-    with open("all_cars_dict.json", "w") as file:
+    with open("all_cars_dict.json", "w", encoding='utf-8') as file:
         json.dump(all_cars_dict, file, indent=4, ensure_ascii=False)
 
 url = "https://auto.drom.ru/region52/toyota/chaser/"
@@ -48,8 +51,11 @@ headers = {
     "Accept" : "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
     "User-Agent" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0",
 }
+os.makedirs('data/json', exist_ok=True)
+os.makedirs('data/pages', exist_ok=True)
 save_json(url, headers)
-with open("all_cars_dict.json") as file:
+time.sleep(10)
+with open("all_cars_dict.json", encoding='utf-8') as file:
     all_cars = json.load(file)
 
 count=0
@@ -60,12 +66,17 @@ for car_name, car_href in all_cars.items():
             car_name = car_name.replace(item, "_")
 
     req = requests.get(url = car_href, headers = headers)
-    src = req.text
+    encoding = req.encoding
+    if req.encoding.lower() == 'iso-8859-1':
+        detected_encoding = chardet.detect(req.content)
+        encoding = detected_encoding['encoding']
+    content = req.content.decode(encoding, errors='replace')
 
-    with open(f"data/pages/{count}_{car_name}.html", "w") as file:
-        file.write(src)
+    with open(f"data/pages/{count}_{car_name}.html", "w", encoding='utf-8') as file:
+        file.write(content)
+    print(f"save {count}_{car_name}.html, encoding = {encoding}")
 
-    with open(f"data/pages/{count}_{car_name}.html") as file:
+    with open(f"data/pages/{count}_{car_name}.html", encoding='utf-8') as file:
         src = file.read()
 
     soup = BeautifulSoup(src, "lxml")
@@ -78,6 +89,8 @@ for car_name, car_href in all_cars.items():
         ind+=1
     description = ". ".join([item.text.replace("\n", "") for item in soup.find_all(class_="css-1kb7l9z e162wx9x0")])
     characteristics["description"] = description
-    with open(f"data/json/{count}_{car_name}.json", "w") as file:
+    with open(f"data/json/{count}_{car_name}.json", "w", encoding="utf-8") as file:
         json.dump(characteristics, file, indent=4, ensure_ascii=False)
+    print(f"save {count}_{car_name}")
     count+=1
+    time.sleep(10)
